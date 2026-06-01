@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>서울시 행정동별 홍수 위험도 회귀분석 계획서</title>
+  <style>
+    :root {
+      --ink: #1f2937;
+      --muted: #5b6472;
+      --line: #d8dee8;
+      --bg: #f6f8fb;
+      --accent: #0f766e;
+      --accent-soft: #e6f4f1;
+      --warn: #b45309;
+      --danger: #b91c1c;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Noto Sans KR", "Malgun Gothic", Arial, sans-serif;
+      line-height: 1.65;
+      color: var(--ink);
+      background: var(--bg);
+    }
+
+    main {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 40px 24px 64px;
+      background: #fff;
+      min-height: 100vh;
+    }
+
+    header {
+      border-bottom: 3px solid var(--accent);
+      padding-bottom: 22px;
+      margin-bottom: 28px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 30px;
+      line-height: 1.25;
+    }
+
+    h2 {
+      margin: 34px 0 12px;
+      font-size: 22px;
+      border-left: 5px solid var(--accent);
+      padding-left: 12px;
+    }
+
+    h3 {
+      margin: 24px 0 8px;
+      font-size: 18px;
+    }
+
+    p {
+      margin: 8px 0 14px;
+    }
+
+    ul, ol {
+      padding-left: 22px;
+    }
+
+    li {
+      margin: 6px 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0 24px;
+      font-size: 15px;
+    }
+
+    th, td {
+      border: 1px solid var(--line);
+      padding: 10px 12px;
+      vertical-align: top;
+    }
+
+    th {
+      background: #eef2f7;
+      text-align: left;
+    }
+
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      background: #f1f5f9;
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+
+    .summary {
+      background: var(--accent-soft);
+      border: 1px solid #b7ded7;
+      padding: 16px 18px;
+      border-radius: 8px;
+      margin: 18px 0 24px;
+    }
+
+    .note {
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      padding: 14px 16px;
+      border-radius: 8px;
+      color: #7c2d12;
+    }
+
+    .formula {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      padding: 14px 16px;
+      border-radius: 8px;
+      font-family: Consolas, "Courier New", monospace;
+      overflow-x: auto;
+    }
+
+    .risk-scale {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin: 14px 0 6px;
+    }
+
+    .risk-item {
+      padding: 12px;
+      border-radius: 8px;
+      color: #111827;
+      font-weight: 700;
+      text-align: center;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+    }
+
+    .r1 { background: #dbeafe; }
+    .r2 { background: #bbf7d0; }
+    .r3 { background: #fef08a; }
+    .r4 { background: #fdba74; }
+    .r5 { background: #fca5a5; }
+
+    .meta {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    @media (max-width: 720px) {
+      main {
+        padding: 28px 16px 48px;
+      }
+
+      h1 {
+        font-size: 24px;
+      }
+
+      .risk-scale {
+        grid-template-columns: 1fr;
+      }
+
+      table {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>서울시 행정동별 홍수 위험도 회귀분석 계획서</h1>
+      <p class="meta">대상: 서울시 행정동 | 목적: 침수확률 예측 및 위험도 지도 시각화</p>
+    </header>
+
+    <section class="summary">
+      <h2>1. 회귀분석 모형 선정</h2>
+      <p>
+        가장 적합한 기본 모형은 <strong>로지스틱 회귀분석 계열의 일반화선형모형(GLM, logit link)</strong>이다.
+        이때 모델이 학습하는 종속변수는 <strong>과거 실제 침수 여부 또는 관측 침수율</strong>이고,
+        모델이 계산한 결과물이 <strong>예측 침수확률</strong>이다. 일반 선형회귀(OLS)를 사용하면 예측값이 음수 또는 1 초과로
+        나올 수 있고, 오차의 정규성·등분산성 가정도 맞지 않을 가능성이 크다.
+      </p>
+      <p>
+        데이터가 <strong>행정동-강우사건 단위의 과거 실제 침수 발생 여부(0/1)</strong>라면
+        <strong>이항 로지스틱 회귀분석</strong>을 1순위로 사용한다.
+        데이터가 <strong>행정동별 과거 침수 발생 횟수 / 관측 강우사건 수</strong>처럼 비율로 정리되어 있다면
+        <strong>fractional logit 또는 quasi-binomial GLM</strong>을 1순위로 사용한다.
+      </p>
+    </section>
+
+    <section>
+      <h2>2. 최종 권장안</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>데이터 형태</th>
+            <th>권장 모형</th>
+            <th>선정 이유</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>각 행정동 또는 행정동-강우사건별 침수 여부가 0/1로 있음</td>
+            <td>이항 로지스틱 회귀분석</td>
+            <td>침수 발생확률을 직접 예측하며, 예측값이 0~1 범위로 제한된다.</td>
+          </tr>
+          <tr>
+            <td>행정동별 과거 침수율이 0~1 비율로 있음</td>
+            <td>Fractional logit 또는 quasi-binomial GLM</td>
+            <td>종속변수가 비율일 때 적합하며, 0 또는 1 값도 처리하기 쉽다.</td>
+          </tr>
+          <tr>
+            <td>관측 침수율이 0과 1을 제외한 연속값으로만 있음</td>
+            <td>베타 회귀분석</td>
+            <td>0~1 사이 연속 확률값의 분포를 정교하게 반영할 수 있다.</td>
+          </tr>
+          <tr>
+            <td>잔차에 공간 자기상관이 뚜렷함</td>
+            <td>공간 로지스틱 회귀, 공간오차/공간지연 모형, GWR 보조분석</td>
+            <td>인접 행정동 간 홍수위험이 서로 영향을 주는 문제를 보정한다.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="note">
+        <strong>결론:</strong> 처음부터 복잡한 공간모형으로 시작하기보다, 해석이 쉽고 지도화에 바로 연결되는
+        <strong>로지스틱 GLM</strong>을 기준 모형으로 구축한 뒤, 잔차의 공간 자기상관을 검정하여 공간모형 보정 여부를 결정하는 방식이 가장 현실적이다.
+      </div>
+    </section>
+
+    <section>
+      <h2>3. 기본 모형식</h2>
+      <p>
+        행정동 <code>i</code>의 관측값을 <code>Y_i</code>, 모델이 예측하는 침수확률을 <code>p_i</code>라고 할 때
+        다음과 같이 설정한다.
+      </p>
+      <div class="formula">
+        logit(p_i) = ln(p_i / (1 - p_i))<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;= β0 + β1·저지대면적비율_i + β2·완만지형면적비율_i + β3·불투수면적비율_i<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;+ β4·건물밀도_i + β5·하수구밀도_i
+      </div>
+      <p>
+        산출된 예측확률 <code>p_i</code>를 행정동별 홍수 위험도로 사용하고, 이를 지도 색상으로 등급화한다.
+        최저 고도는 저지대면적비율의 대안 또는 보조 변수로 비교하되, 평균 고도만 단독으로 사용하는 방식은 피한다.
+      </p>
+    </section>
+
+    <section>
+      <h2>4. 변수 설계</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>구분</th>
+            <th>변수</th>
+            <th>단위 또는 산출 방식</th>
+            <th>예상 영향</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>종속변수</td>
+            <td>과거 침수 여부 또는 과거 침수율</td>
+            <td>실제 관측된 침수 발생 여부(1/0) 또는 과거 침수 발생 건수 / 관측 강우사건 수</td>
+            <td>모형 학습용 정답값. 예측 침수확률은 모형 산출 결과로 별도 생성</td>
+          </tr>
+          <tr>
+            <td>독립변수</td>
+            <td>저지대 면적 비율</td>
+            <td>예: 해발 10m 이하 또는 하천 계획홍수위 이하 면적 / 행정동 전체면적</td>
+            <td>높을수록 물이 고일 수 있는 지역이 많아 위험 증가 가능</td>
+          </tr>
+          <tr>
+            <td>독립변수</td>
+            <td>완만 지형 면적 비율</td>
+            <td>예: 경사도 2도 이하 또는 5도 이하 면적 / 행정동 전체면적</td>
+            <td>높을수록 배수가 느리고 침수 체류 가능성이 커질 수 있음</td>
+          </tr>
+          <tr>
+            <td>독립변수</td>
+            <td>불투수면적 비율</td>
+            <td>불투수면적 / 행정동 전체면적</td>
+            <td>높을수록 위험 증가 가능</td>
+          </tr>
+          <tr>
+            <td>독립변수</td>
+            <td>건물밀도</td>
+            <td>건물 수 또는 건축면적 / 행정동 면적</td>
+            <td>높을수록 위험 증가 가능</td>
+          </tr>
+          <tr>
+            <td>독립변수</td>
+            <td>하수구 밀도</td>
+            <td>하수구 또는 빗물받이 수 / 도로면적 또는 행정동 면적</td>
+            <td>배수 인프라가 충분하면 위험 감소 가능. 단, 침수 이후 확충된 시설이면 역인과성 해석 주의</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>5. 분석 절차</h2>
+      <ol>
+        <li><strong>공간 단위 정리:</strong> 서울시 행정동 경계 데이터를 기준 공간 단위로 설정한다.</li>
+        <li><strong>침수 데이터 결합:</strong> 과거 침수흔적도, 침수민원, 재난이력, 강우사건별 침수 여부를 행정동에 공간 결합한다.</li>
+        <li><strong>설명변수 산출:</strong> DEM, 경사도, 토지피복, 건물, 하수구 데이터를 행정동 단위 저지대 비율·완만 지형 비율·밀도로 집계한다.</li>
+        <li><strong>전처리:</strong> 좌표계 통일, 결측치 처리, 이상치 검토, 변수 표준화, 다중공선성(VIF) 검사를 수행한다.</li>
+        <li><strong>기준 모형 적합:</strong> 로지스틱 GLM 또는 fractional logit 모형을 적합한다.</li>
+        <li><strong>모형 평가:</strong> AUC, PR-AUC, Brier score, calibration plot, 혼동행렬을 확인한다.</li>
+        <li><strong>공간 진단:</strong> 잔차에 대해 Moran's I를 계산하여 공간 자기상관 여부를 검정한다.</li>
+        <li><strong>보정 모형 검토:</strong> 공간 자기상관이 유의하면 공간 로지스틱 회귀 또는 GWR을 보조분석으로 적용한다.</li>
+        <li><strong>위험도 산출:</strong> 관측 침수 여부 또는 관측 침수율을 학습한 뒤, 행정동별 예측 침수확률을 산출하고 위험등급으로 변환한다.</li>
+        <li><strong>지도화:</strong> 행정동 경계 지도에 위험등급별 색상을 적용하여 시각화한다.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>6. 위험도 등급화 기준</h2>
+      <p>
+        예측 침수확률은 분석 목적에 따라 고정 기준 또는 분위수 기준으로 나눌 수 있다.
+        정책 우선순위 선정이 목적이면 상위 20% 등 분위수 기준이 실무적으로 유용하다.
+      </p>
+
+      <div class="risk-scale" aria-label="홍수 위험도 색상 등급">
+        <div class="risk-item r1">매우 낮음</div>
+        <div class="risk-item r2">낮음</div>
+        <div class="risk-item r3">보통</div>
+        <div class="risk-item r4">높음</div>
+        <div class="risk-item r5">매우 높음</div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>등급</th>
+            <th>분위수 기준 예시</th>
+            <th>색상</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1등급</td>
+            <td>하위 20%</td>
+            <td>파랑</td>
+          </tr>
+          <tr>
+            <td>2등급</td>
+            <td>20~40%</td>
+            <td>초록</td>
+          </tr>
+          <tr>
+            <td>3등급</td>
+            <td>40~60%</td>
+            <td>노랑</td>
+          </tr>
+          <tr>
+            <td>4등급</td>
+            <td>60~80%</td>
+            <td>주황</td>
+          </tr>
+          <tr>
+            <td>5등급</td>
+            <td>상위 20%</td>
+            <td>빨강</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>7. 검증 및 해석 계획</h2>
+      <ul>
+        <li><strong>예측력 검증:</strong> 학습·검증 데이터 분리 또는 공간 K-fold 교차검증을 적용한다.</li>
+        <li><strong>분류 성능:</strong> 침수 발생 여부 데이터가 있으면 ROC-AUC와 PR-AUC를 함께 본다.</li>
+        <li><strong>확률 보정:</strong> Brier score와 calibration plot으로 예측확률이 실제 침수율과 맞는지 확인한다.</li>
+        <li><strong>해석:</strong> 각 변수의 회귀계수를 오즈비로 변환하여 위험 증가·감소 방향을 설명한다.</li>
+        <li><strong>공간 안정성:</strong> 특정 권역에 오차가 몰리면 공간모형 또는 권역 더미변수를 추가 검토한다.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>8. 산출물</h2>
+      <ul>
+        <li>행정동별 침수확률 예측값 CSV 또는 GeoJSON</li>
+        <li>행정동별 홍수 위험도 등급 지도</li>
+        <li>회귀계수, 오즈비, p-value, 신뢰구간 표</li>
+        <li>모형 성능 평가표 및 공간 자기상관 진단 결과</li>
+        <li>고위험 행정동 목록과 우선 관리 대상 제안</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>9. 주의사항</h2>
+      <p>
+        하수구 밀도는 단순히 개수가 많다는 의미만으로 배수능력이 좋다고 단정하기 어렵다.
+        가능하면 하수관 관경, 관로 용량, 빗물펌프장, 저류조, 배수분구 같은 배수 성능 변수를 추가하는 것이 좋다.
+        또한 강우량, 시간최대강우량, 하천과의 거리, 지하공간 밀도는 침수 위험에 큰 영향을 줄 수 있으므로
+        데이터 확보가 가능하면 통제변수로 추가하는 것을 권장한다.
+      </p>
+      <p>
+        과거 침수 이후 배수시설이 대폭 확충된 지역의 경우,
+        <strong>하수구 밀도가 높을수록 침수 이력이 많다</strong>는 역인과성(Reverse Causality)이 나타날 수 있다.
+        따라서 독립변수인 인프라 데이터의 구축 시점을 침수 발생 이전 시점으로 맞추거나,
+        결과 해석 시 이를 반드시 고려해야 한다.
+      </p>
+      <p>
+        지형 변수도 평균값만 사용하면 생태학적 오류가 발생할 수 있다. 산지와 저지대 주거지가 섞인 행정동은
+        평균 고도가 중간값으로 희석되므로, 최저 고도·저지대 면적 비율·완만 지형 면적 비율처럼 실제 물이 고이고
+        빠지기 어려운 위치 특성을 반영하는 지표를 우선 사용한다.
+      </p>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,72 @@
+{
+  "algorithm": "Ridge logistic regression implemented in pure Python",
+  "target": "Top 30% historical flood-trace intensity by administrative dong",
+  "feature_names": [
+    "lowland_score",
+    "flatness_score",
+    "impervious_ratio",
+    "building_density_proxy",
+    "runoff_load_proxy",
+    "distance_to_major_water_km"
+  ],
+  "coefficients": [
+    {
+      "feature": "intercept",
+      "coefficient": -0.11293528813684199,
+      "odds_ratio": 0.8932084594294429
+    },
+    {
+      "feature": "lowland_score",
+      "coefficient": 0.1670106207219088,
+      "odds_ratio": 1.181766816458429
+    },
+    {
+      "feature": "flatness_score",
+      "coefficient": 0.3057425702929132,
+      "odds_ratio": 1.3576327665534083
+    },
+    {
+      "feature": "impervious_ratio",
+      "coefficient": 0.17814637055427282,
+      "odds_ratio": 1.195000221279125
+    },
+    {
+      "feature": "building_density_proxy",
+      "coefficient": -0.17236246560941385,
+      "odds_ratio": 0.8416740399778683
+    },
+    {
+      "feature": "runoff_load_proxy",
+      "coefficient": -0.11626958578857122,
+      "odds_ratio": 0.8902351961875994
+    },
+    {
+      "feature": "distance_to_major_water_km",
+      "coefficient": 0.5738403129080786,
+      "odds_ratio": 1.7750708061279596
+    }
+  ],
+  "risk_grade_thresholds": [
+    0.29937544776055214,
+    0.43575048439527264,
+    0.5327210088542135,
+    0.6298423099548358
+  ],
+  "brier_score_in_sample": 0.21922864300518624,
+  "auc_in_sample": 0.7112417535645882,
+  "record_count": 423,
+  "positive_count": 127,
+  "meta": {
+    "admin_count": 423,
+    "flood_feature_count": 9002,
+    "positive_threshold": 0.38845246493422647,
+    "positive_count": 127,
+    "source_note": "Drainage/sewer density was not used because a temporally matched, administrative-dong public dataset was not available in this run."
+  },
+  "sources": {
+    "admin_boundaries": "https://raw.githubusercontent.com/southkorea/seoul-maps/master/kostat/2013/json/seoul_submunicipalities_geo_simple.json",
+    "flood_trace_service": "https://portal.esrikr.com/arcgis/rest/services/Hosted/Flood_2002_2022/FeatureServer",
+    "impervious_area": "https://data.seoul.go.kr/dataList/OA-22363/F/1/datasetView.do",
+    "elevation": "https://www.opentopodata.org/"
+  }
+}
